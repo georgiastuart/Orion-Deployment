@@ -9,6 +9,7 @@ metadata:
     {{ $key }}: "{{ $value }}"
 {{- end }}
 spec:
+  ingressClassName: traefik-juno
   entryPoints:
     - websecure
   routes:
