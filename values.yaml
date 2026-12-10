@@ -73,5 +73,8 @@ service:
 ingress:
   enabled: true              # Toggle the ingress resource; combined with active flag
   className: "traefik-juno"              # Overrides root ingressClassName when set; falls back to it when empty
-  annotations: {}            # Annotations applied to the ingress resource
-  usePathPrefix: false       # Prefix ingress path with the release namespace
+  annotations:            # Annotations applied to the ingress resource
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    traefik.ingress.kubernetes.io/router.tls.certresolver: harmonyhpc
+  usePathPrefix: true       # Prefix ingress path with the release namespace
