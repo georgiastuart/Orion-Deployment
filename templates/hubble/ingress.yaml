@@ -12,6 +12,7 @@ spec:
   entryPoints:
     - websecure
   routes:
+    {{- $usePrefix := or .Values.ingress.usePathPrefix $hostIsIP }}
     - match: Host(`{{ .Values.host }}`) && PathPrefix(`/{{ if $usePrefix }}{{ .Release.Namespace }}/{{ end }}`)
       kind: Rule
       priority: 1
