@@ -12,7 +12,7 @@ spec:
   entryPoints:
     - websecure
   routes:
-    - match: Host(`{{ .Values.host }}`) && PathPrefix(`/`)
+    - match: Host(`{{ .Values.host }}`) && PathPrefix(`/{{ if $usePrefix }}{{ .Release.Namespace }}/{{ end }}`)
       kind: Rule
       priority: 1
       services:
