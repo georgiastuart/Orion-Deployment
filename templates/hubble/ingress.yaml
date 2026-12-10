@@ -12,6 +12,7 @@ spec:
   entryPoints:
     - websecure
   routes:
+    {{- $hostIsIP := regexMatch "^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+(:[0-9]+)?$" (.Values.host | default "") }}
     {{- $usePrefix := or .Values.ingress.usePathPrefix $hostIsIP }}
     - match: Host(`{{ .Values.host }}`) && PathPrefix(`/{{ if $usePrefix }}{{ .Release.Namespace }}/{{ end }}`)
       kind: Rule
