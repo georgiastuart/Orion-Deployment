@@ -56,6 +56,14 @@ kubectl create secret generic juno-auth-secret \
   -n argocd \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# ---- Create source cache registry secret in the juno namespace ----
+echo "[CACHE-REGISTRY] Creating source orion-cache-registry secret in juno namespace..."
+kubectl create namespace juno 2>/dev/null || true
+kubectl create secret generic orion-cache-registry \
+  --from-literal=cache_registry=https://cache.invalid \
+  -n juno \
+  --dry-run=client -o yaml | kubectl apply -f -
+
 # ---- Install ingress provider ----
 echo "[CLUSTER] Installing ingress provider: $INGRESS_PROVIDER..."
 case "$INGRESS_PROVIDER" in
@@ -111,6 +119,17 @@ kubectl wait --namespace default \
   --selector=app=hubble \
   --timeout=180s
 
+# ---- Verify cache registry secret was copied into the workspace namespace ----
+echo "[CACHE-REGISTRY] Verifying secret copy..."
+CACHE_PASS=true
+if kubectl get secret orion-cache-registry -n default >/dev/null 2>&1; then
+  echo "[PASS] orion-cache-registry secret present in workspace namespace"
+else
+  echo "[FAIL] orion-cache-registry secret missing from workspace namespace"
+  kubectl get jobs,pods -n default || true
+  CACHE_PASS=false
+fi
+
 # ---- Test via Docker container on kind network ----
 HOST_FLAG=()
 [ "$SCENARIO" = "dns" ] && HOST_FLAG=(-H "Host: orion.local")
@@ -132,10 +151,10 @@ for i in 1 2 3 4 5; do
 done
 
 # ---- Assert ----
-if [ "$PASS" = true ]; then
-  echo "[PASS] ${SCENARIO}: Login page returned HTTP 200"
+if [ "$PASS" = true ] && [ "$CACHE_PASS" = true ]; then
+  echo "[PASS] ${SCENARIO}: Login page returned HTTP 200 and cache registry secret copied"
 else
-  echo "[FAIL] ${SCENARIO}: Login page not reachable (final HTTP ${HTTP_CODE:-N/A})"
+  echo "[FAIL] ${SCENARIO}: Login page not reachable (final HTTP ${HTTP_CODE:-N/A}) or cache registry secret copy failed"
 fi
 
 # ---- Collect diagnostics on failure ----
@@ -150,7 +169,7 @@ fi
 echo "[TEARDOWN] Deleting Kind cluster..."
 kind delete cluster --name "$CLUSTER_NAME"
 
-if [ "$PASS" = true ]; then
+if [ "$PASS" = true ] && [ "$CACHE_PASS" = true ]; then
   exit 0
 else
   exit 1

@@ -57,6 +57,14 @@ kubectl create secret generic juno-auth-secret \
   -n argocd \
   --dry-run=client -o yaml | kubectl apply -f -
 
+# ---- Create source cache registry secret in the juno namespace ----
+echo "[CACHE-REGISTRY] Creating source orion-cache-registry secret in juno namespace..."
+kubectl create namespace juno 2>/dev/null || true
+kubectl create secret generic orion-cache-registry \
+  --from-literal=cache_registry=https://cache.invalid \
+  -n juno \
+  --dry-run=client -o yaml | kubectl apply -f -
+
 # ---- Install ingress provider ----
 echo "[CLUSTER] Installing ingress provider: $INGRESS_PROVIDER..."
 case "$INGRESS_PROVIDER" in

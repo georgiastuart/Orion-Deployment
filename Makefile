@@ -24,6 +24,10 @@ down:
 dependencies:
 	@echo "Running dependencies..."
 	@kubectl create secret docker-registry juno-credentials --from-file=.dockerconfigjson=$(HOME)/.docker/config.json || echo "Failed to create imagePullSecret. This may cause image pull issues."
+	@kubectl get secret orion-cache-registry -n juno >/dev/null 2>&1 || \
+		(kubectl create namespace juno 2>/dev/null || true; \
+		 kubectl create secret generic orion-cache-registry --from-literal=cache_registry=https://cache.invalid -n juno) || \
+		echo "Failed to create source cache registry secret. The cache registry copy job may fail."
 
 ingress:
 	@echo "Installing NGINX Ingress..."

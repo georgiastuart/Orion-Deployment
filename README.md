@@ -29,6 +29,25 @@ Gateway API resources are not included in this chart but can be used by pointing
 
 ---
 
+## Cache Registry Secret
+
+Workspaces pull images through a cache registry whose credentials live in a single shared secret (`orion-cache-registry`) in the `juno` namespace. On install/upgrade the chart runs a pre-install/pre-upgrade hook job that copies that secret into the workspace namespace before anything else is applied.
+
+Configure it under `cacheRegistry` in values:
+
+```yaml
+cacheRegistry:
+  enabled: true                 # Set false if the source secret doesn't exist in your cluster
+  name: orion-cache-registry    # Secret name to copy
+  sourceNamespace: juno         # Namespace it lives in
+  job:
+    image: bitnami/kubectl:1.30 # Override to an image from your own registry if needed
+```
+
+The job's RBAC is minimal: a `get` on the single named secret in the source namespace (via a release-scoped ClusterRole) and create/update on secrets in the workspace namespace. Hook resources are deleted automatically after a successful run.
+
+---
+
 ## Testing
 
 All tests run on a local Kind cluster. They provision the full stack -- Kind cluster, ingress controller, ArgoCD v2.10.16, Genesis (from GitHub), and the Orion chart -- then validate the deployment.
@@ -124,12 +143,13 @@ The test scripts (`smoke-test.sh` / `interactive-test.sh`) do the following:
 4. Install Genesis from GitHub tarball (headless, no ingress) as a dependency for Hubble
 5. Wait for the genesis pod to be ready
 6. Create a `juno-auth-secret` in the argocd namespace
-7. Install the selected ingress controller (nginx/traefik/cilium)
-8. Deploy the Orion chart with the scenario values file and `ingressClassName` / `ingress.className` set to the provider
-9. Wait for the hubble pod to be ready
-10. Run a test container (`curlimages/curl` or `lscr.io/linuxserver/chromium`) on the Kind Docker network
+7. Create the source `orion-cache-registry` secret in the `juno` namespace (copied into the workspace by the chart's hook job)
+8. Install the selected ingress controller (nginx/traefik/cilium)
+9. Deploy the Orion chart with the scenario values file and `ingressClassName` / `ingress.className` set to the provider
+10. Wait for the hubble pod to be ready
+11. Run a test container (`curlimages/curl` or `lscr.io/linuxserver/chromium`) on the Kind Docker network
 
-**For smoke tests:** The curl container curls `orion-control-plane:80/login` (DNS scenario uses `-H "Host: orion.local"`) and checks for HTTP 200. Retries up to 5 times with 3s delays to allow ingress endpoint sync.
+**For smoke tests:** The curl container curls `orion-control-plane:80/login` (DNS scenario uses `-H "Host: orion.local"`) and checks for HTTP 200. Also asserts the `orion-cache-registry` secret was copied into the workspace namespace. Retries up to 5 times with 3s delays to allow ingress endpoint sync.
 
 **For interactive tests:** The Chromium container connects to the cluster network. The noVNC web interface is mapped to `localhost:3000`.
 

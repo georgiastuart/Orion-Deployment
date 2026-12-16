@@ -1,0 +1,125 @@
+{{- if .Values.cacheRegistry.enabled }}
+{{- $secretName := .Values.cacheRegistry.name }}
+{{- $sourceNs := .Values.cacheRegistry.sourceNamespace }}
+{{- $hookAnnotations := dict
+  "helm.sh/hook" "pre-install,pre-upgrade"
+  "helm.sh/hook-weight" "-5"
+  "helm.sh/hook-delete-policy" "before-hook-creation,hook-succeeded"
+}}
+# Copies the {{ $secretName }} secret from the {{ $sourceNs }} namespace into
+# the workspace (release) namespace. Runs as a pre-install/pre-upgrade hook so
+# the secret is in place before the rest of the chart is applied.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-cache-registry-copy
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- toYaml $hookAnnotations | nindent 4 }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ .Release.Name }}-cache-registry-source
+  annotations:
+    {{- toYaml $hookAnnotations | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: [{{ $secretName | quote }}]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ .Release.Name }}-cache-registry-source
+  annotations:
+    {{- toYaml $hookAnnotations | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ .Release.Name }}-cache-registry-source
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-cache-registry-copy
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ .Release.Name }}-cache-registry-copy
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- toYaml $hookAnnotations | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ .Release.Name }}-cache-registry-copy
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- toYaml $hookAnnotations | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ .Release.Name }}-cache-registry-copy
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Release.Name }}-cache-registry-copy
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-cache-registry-copy
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    {{- toYaml $hookAnnotations | nindent 4 }}
+  labels:
+    app: {{ .Release.Name }}-cache-registry-copy
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-cache-registry-copy
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ .Release.Name }}-cache-registry-copy
+      {{- if .Values.image_pull_secret }}
+      imagePullSecrets:
+        - name: {{ .Values.image_pull_secret }}
+      {{- end }}
+      containers:
+        - name: copy
+          image: {{ .Values.cacheRegistry.job.image }}
+          command:
+            - bash
+            - -ec
+            - |
+              echo "Copying secret {{ $secretName }} from namespace {{ $sourceNs }} to namespace {{ .Release.Namespace }}"
+              kubectl get secret {{ $secretName }} -n {{ $sourceNs }} -o yaml | \
+                awk -v name={{ $secretName | quote }} -v ns={{ .Release.Namespace | quote }} '
+                  /^metadata:/ {
+                    print "metadata:"
+                    print "  name: " name
+                    print "  namespace: " ns
+                    inmeta = 1
+                    next
+                  }
+                  inmeta {
+                    if ($0 ~ /^[^ ]/) { inmeta = 0 } else { next }
+                  }
+                  { print }
+                ' | \
+                kubectl apply -f -
+              echo "Done"
+          resources:
+            {{- toYaml .Values.cacheRegistry.job.resources | nindent 12 }}
+{{- end }}

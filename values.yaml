@@ -9,6 +9,22 @@ genesis_namespace: argocd             # Namespace where Genesis is deployed
 http_scheme: https
 workload_sharing: false               # Setting True will enable the ability for users to share workloads with other users
 
+# Copies a secret from a shared namespace into the workspace namespace via a
+# pre-install/pre-upgrade hook job. Runs before the rest of the chart applies.
+cacheRegistry:
+  enabled: true                       # Whether to run the cache registry copy job
+  name: orion-cache-registry          # Name of the secret to copy
+  sourceNamespace: juno               # Namespace the secret lives in
+  job:
+    image: bitnami/kubectl:1.30       # Image for the copy job (must contain kubectl)
+    resources:
+      requests:
+        cpu: 10m
+        memory: 32Mi
+      limits:
+        cpu: 100m
+        memory: 64Mi
+
 kuiper:
   tolerations: []
   image: kuiper:v4.8.0                # Image to pull for Kuiper              # Image to pull for Kuiper
