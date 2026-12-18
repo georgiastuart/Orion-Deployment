@@ -100,7 +100,7 @@ spec:
         - name: copy
           image: {{ .Values.cacheRegistry.job.image }}
           command:
-            - bash
+            - sh
             - -ec
             - |
               echo "Copying secret {{ $secretName }} from namespace {{ $sourceNs }} to namespace {{ .Release.Namespace }}"
