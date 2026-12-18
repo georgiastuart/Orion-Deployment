@@ -41,7 +41,7 @@ cacheRegistry:
   name: orion-cache-registry    # Secret name to copy
   sourceNamespace: juno         # Namespace it lives in
   job:
-    image: bitnami/kubectl:1.30 # Override to an image from your own registry if needed
+    image: alpine/kubectl:1.36.4
 ```
 
 The job's RBAC is minimal: a `get` on the single named secret in the source namespace (via a release-scoped ClusterRole) and create/update on secrets in the workspace namespace. Hook resources are deleted automatically after a successful run.

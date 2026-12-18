@@ -16,7 +16,7 @@ cacheRegistry:
   name: orion-cache-registry          # Name of the secret to copy
   sourceNamespace: juno               # Namespace the secret lives in
   job:
-    image: bitnami/kubectl:1.30       # Image for the copy job (must contain kubectl)
+    image: alpine/kubectl:1.36.4
     resources:
       requests:
         cpu: 10m
