@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: "{{ .Release.Namespace }}-slurm-jwk"
+  namespace: {{ .Release.Namespace }}
+  labels:
+    workspace.harmonyhpc.io/app: "harmony"
+    workspace.harmonyhpc.io/storage: "slurm"
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Mi
+  storageClassName: "workspace-home-sc"
+  volumeName: "{{ .Release.Namespace }}-slurm-jwk"
