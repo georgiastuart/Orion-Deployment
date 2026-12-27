@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Release.Namespace }}-slurm-jwk
+  namespace: {{ .Release.Namespace }}
+  labels:
+    workspace.harmonyhpc.io/app: harmony
+    workspace.harmonyhpc.io/storage: slurm
+  annotations:
+    # Namespace infrastructure, not workload state: the harmony-login
+    # slurm sidecar (sackd) reads slurm.jwks from this claim, and it must
+    # survive workload stop/relaunch — a pruned claim leaves the Retain PV
+    # Released and the next launch unable to rebind to it. Never prune.
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  accessModes:
+  - ReadWriteMany
+  resources:
+    requests:
+      storage: 1Mi
+  storageClassName: "workspace-home-sc"
+  # Pre-bind to the sibling PV (slurm-pv.yaml) — same deterministic name;
+  # without this the claim would go through the provisioner instead.
+  volumeName: {{ .Release.Namespace }}-slurm-jwk
