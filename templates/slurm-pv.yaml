@@ -6,6 +6,12 @@ metadata:
     harmonyhpc.io/app: workspace
     workspace.harmonyhpc.io/storage: slurm
     workspace.harmonyhpc.io/app: harmony
+  annotations:
+    # Namespace infrastructure, not workload state: a pruned PV breaks
+    # the bound claim's binding (the claim goes Lost; the NFS data
+    # survives on the server, but the next launch cannot rebind to it).
+    # Never prune — matches the sibling PVC (slurm-pvc.yaml).
+    argocd.argoproj.io/sync-options: Prune=false
 spec:
   storageClassName: "workspace-home-sc"
   accessModes:
